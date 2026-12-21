@@ -6,8 +6,8 @@ use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Env, Strin
 pub struct Task {
     pub id: u64,
     pub description: String,
-    pub deadline: u64, // Unix Timestamp
-    pub status: Symbol, // e.g., "PENDING", "DONE", "EXPIRED"
+    pub deadline: u64, // Unix timestamp.
+    pub status: Symbol, // Examples: "PENDING", "DONE", and "EXPIRED".
 }
 
 #[contract]
@@ -15,7 +15,7 @@ pub struct SchedulerContract;
 
 #[contractimpl]
 impl SchedulerContract {
-    /// Membuat jadwal tugas baru dengan deadline spesifik.
+    /// Creates a task with the specified deadline.
     pub fn add_schedule(env: Env, id: u64, description: String, deadline: u64) {
         let key = (symbol_short!("TASK"), id);
         
@@ -33,7 +33,7 @@ impl SchedulerContract {
         env.storage().persistent().set(&key, &task);
     }
 
-    /// Memperbarui status tugas setelah verifikasi.
+    /// Updates the task status using the current ledger timestamp.
     pub fn complete_task(env: Env, id: u64) {
         let key = (symbol_short!("TASK"), id);
         let mut task: Task = env.storage().persistent().get(&key).expect("Tugas tidak ditemukan");
@@ -47,7 +47,7 @@ impl SchedulerContract {
         env.storage().persistent().set(&key, &task);
     }
 
-    /// Melihat detail jadwal berdasarkan ID.
+    /// Returns the task details for the specified task ID.
     pub fn get_schedule(env: Env, id: u64) -> Task {
         let key = (symbol_short!("TASK"), id);
         env.storage().persistent().get(&key).expect("Jadwal tidak ditemukan")
