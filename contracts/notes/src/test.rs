@@ -3,6 +3,5 @@
 use super::*;
 use soroban_sdk::{Env, String};
 
-// TODO: Implement scheduler regression tests and declare this module from
-// lib.rs so Cargo can discover the tests. No scheduler tests are currently
-// implemented or wired into the crate.
+// TODO: Add scheduler regression tests; no tests are implemented yet.
+// The test module is not declared in lib.rs, so Cargo does not discover it.
