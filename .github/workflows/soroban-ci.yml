@@ -61,7 +61,7 @@ jobs:
 
       - name: Capture pinned Stellar CLI version
         run: |
-          CLI_VERSION="$(docker run --rm "$STELLAR_CLI_IMAGE" --version)"
+          CLI_VERSION="$(docker run --rm "$STELLAR_CLI_IMAGE" --version 2>&1 | awk '/^stellar [0-9]/{print; exit}' | tr -d '\r')"
           test -n "$CLI_VERSION"
           echo "STELLAR_CLI_VERSION=$CLI_VERSION" >> "$GITHUB_ENV"
 
