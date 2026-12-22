@@ -27,15 +27,24 @@
 | Test host | In-memory Soroban execution environment used by SDK tests. | Test utilities are available through the `testutils` feature in the crate manifest. |
 | Traceability | Links between requirements, business rules, functions, tests, and evidence. | See [Traceability Matrix](11-traceability-matrix.md). |
 
-## Official and Version-Specific References
+## Official Source Register
 
-Accessed 22 December 2026:
+Access date for all live Stellar Developer Documentation pages: **22 December 2026** (Asia/Jakarta). The source code links are pinned to the immutable SDK tag `v25.3.0`, matching the resolved SDK version in this repository's `Cargo.lock`.
 
-1. [Soroban Authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization) — Address, `require_auth`, account abstraction, and invocation authorization.
-2. [Persisting Data](https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/persisting-data) — serialized storage keys, no key enumeration, size constraints, and index design.
-3. [Storage Types](https://developers.stellar.org/docs/build/guides/storage/choosing-the-right-storage) — persistent, temporary, and instance storage behavior.
-4. [Keep Your Contract's Data Alive](https://developers.stellar.org/docs/build/guides/archival/keep-data-alive) — TTL extension and archival concepts. The current page notes Protocol 30 / SDK 30 examples; use it for concepts and verify APIs against the locked SDK.
-5. [Soroban SDK v25.3.0 Address source](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/address.rs) — version-specific `require_auth` APIs.
-6. [Soroban SDK v25.3.0 Storage source](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/storage.rs) — version-specific persistent `extend_ttl`.
-7. [Soroban SDK v25.3.0 Env source](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/env.rs) — version-specific authorization test helpers.
-8. [Contract Testing](https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/tests) — test environment and contract interaction concepts. Confirm examples against SDK 25.3.0.
+| Source ID | Title and canonical URL | Claims supported | Version applicability |
+| --- | --- | --- | --- |
+| SOR-01 | [Authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization) | `Address` is host-managed and opaque; `require_auth` and `require_auth_for_args` request authorization for an invocation; Soroban host authorization supports account abstraction and replay prevention. | Current official concepts. API method existence cross-checked against SDK `v25.3.0` in SOR-05. The page is not a version-pinned code sample. |
+| SOR-02 | [Persisting Data](https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/persisting-data) | Storage keys are serialized; `#[contracttype]` enum variants are a common key pattern; no host function enumerates contract storage keys; indexes must be maintained by the contract; entry size and whole-entry access affect data-model design. | Current official protocol/storage guidance. Serialization and indexing concepts apply; exact compile-time API usage must be checked against SOR-06. |
+| SOR-03 | [How to choose the right storage type](https://developers.stellar.org/docs/build/guides/storage/choosing-the-right-storage) | Persistent, temporary, and instance storage have different rent and TTL-expiration outcomes; persistent entries are archived and can be restored; temporary entries are deleted on expiry. | Current official network/storage guidance. Network TTL values and rent rates change by network settings; do not copy numeric examples as constants. |
+| SOR-04 | [Keep your contract's data alive](https://developers.stellar.org/docs/build/guides/archival/keep-data-alive) | Reads/writes do not extend TTL; extension requires explicit operation or contract call; retention may involve scheduled extension and restoration procedures. | The current page explicitly describes Protocol 30 and SDK 30 examples. Use its lifecycle concepts only; the method shape for the project is separately checked against SOR-06 (SDK 25.3.0). |
+| SOR-05 | [Soroban SDK v25.3.0 — address.rs](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/address.rs) | The locked SDK source defines `Address::require_auth` and `Address::require_auth_for_args`. | Exact version match: `v25.3.0`. |
+| SOR-06 | [Soroban SDK v25.3.0 — storage.rs](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/storage.rs) | The locked SDK source defines key-specific `Persistent::extend_ttl(key, threshold, extend_to)`. | Exact version match: `v25.3.0`. |
+| SOR-07 | [Soroban SDK v25.3.0 — env.rs](https://github.com/stellar/rs-soroban-sdk/blob/v25.3.0/soroban-sdk/src/env.rs) | The locked SDK test environment source defines `Env::mock_auths`, `Env::mock_all_auths`, and `Env::auths`. | Exact version match: `v25.3.0`. |
+| SOR-08 | [Contract Tests](https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/tests) | Smart-contract tests run through the Soroban SDK test environment; test utilities are required for authorization mocking and contract-test setup. | Current official testing guidance. The SDK version shown by current docs may differ; verify example APIs against SOR-07 before implementation. |
+
+## Version Compatibility Notes
+
+- The repository root manifest requires `soroban-sdk = "25"`; `Cargo.lock` resolves the actual dependency to `25.3.0`.
+- SOR-05, SOR-06, and SOR-07 are version-pinned source references and were inspected for API existence.
+- The live developer-doc pages are useful for protocol concepts, but their examples may target newer protocol/SDK versions. No snippet from an SDK 30 page should be copied into this SDK 25.3.0 project without version-specific verification.
+- Network TTL values, maximum entry sizes, fees, and resource limits are network settings. Record the target network and query current settings when a future approved implementation or deployment task requires exact values.
