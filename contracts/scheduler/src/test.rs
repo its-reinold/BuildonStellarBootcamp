@@ -80,3 +80,30 @@ fn get_missing_task_panics() {
     let client = SchedulerContractClient::new(&env, &contract_id);
     client.get_schedule(&99);
 }
+
+#[test]
+fn task_stays_pending_after_deadline_until_completed() {
+    let (env, contract_id) = setup();
+    add(&env, &contract_id, 1, 200);
+    env.ledger().set_timestamp(201);
+
+    let client = SchedulerContractClient::new(&env, &contract_id);
+    assert_eq!(client.get_schedule(&1).status, symbol_short!("PENDING"));
+
+    client.complete_task(&1);
+    assert_eq!(client.get_schedule(&1).status, symbol_short!("EXPIRED"));
+}
+
+#[test]
+fn done_status_remains_done_after_deadline() {
+    let (env, contract_id) = setup();
+    add(&env, &contract_id, 1, 200);
+    env.ledger().set_timestamp(199);
+
+    let client = SchedulerContractClient::new(&env, &contract_id);
+    client.complete_task(&1);
+    assert_eq!(client.get_schedule(&1).status, symbol_short!("DONE"));
+
+    env.ledger().set_timestamp(201);
+    assert_eq!(client.get_schedule(&1).status, symbol_short!("DONE"));
+}

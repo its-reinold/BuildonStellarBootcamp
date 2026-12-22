@@ -52,7 +52,7 @@ jobs:
           docker run --rm \
             --volume "${GITHUB_WORKSPACE}:/workspace" \
             --workdir /workspace \
-            docker.io/stellar/stellar-cli:latest \
+            docker.io/stellar/stellar-cli@sha256:8e947e8a27276237861b3ab37194d8690549c5d2c7aac0e737c0753ec00550f4 \
             contract build --package scheduler --locked
 
       - name: Verify Wasm artifact
