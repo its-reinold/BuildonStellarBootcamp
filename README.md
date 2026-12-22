@@ -123,7 +123,7 @@ After deployment, set `CONTRACT_ID` in your shell to the actual Contract ID retu
 ```bash
 # Create a task. The example deadline is 2030-01-01 00:00:00 UTC.
 stellar contract invoke \
-  --id "$CONTRACT_ID" \
+  --contract-id "$CONTRACT_ID" \
   --source-account deployer \
   --network testnet \
   -- \
@@ -134,7 +134,7 @@ stellar contract invoke \
 
 # Complete the task and let the contract compare the ledger timestamp
 stellar contract invoke \
-  --id "$CONTRACT_ID" \
+  --contract-id "$CONTRACT_ID" \
   --source-account deployer \
   --network testnet \
   -- \
@@ -143,7 +143,7 @@ stellar contract invoke \
 
 # Read the task
 stellar contract invoke \
-  --id "$CONTRACT_ID" \
+  --contract-id "$CONTRACT_ID" \
   --source-account deployer \
   --network testnet \
   -- \
