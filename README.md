@@ -114,13 +114,15 @@ Tasks are stored in Soroban persistent storage. The storage key combines the `TA
 ├── Cargo.toml
 ├── Cargo.lock
 ├── README.md
-└── contracts/
-    └── scheduler/
-        ├── Cargo.toml
-        ├── Makefile
-        └── src/
-            ├── lib.rs
-            └── test.rs
+├── contracts/
+│   └── scheduler/
+│       ├── Cargo.toml
+│       ├── Makefile
+│       └── src/
+│           ├── lib.rs
+│           └── test.rs
+└── docs/
+    └── 08-build-and-verification.md
 ```
 
 The root `Cargo.toml` defines a Cargo workspace that discovers contract packages under `contracts/*`. The active contract package is named `scheduler`.
@@ -179,7 +181,31 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 stellar contract build --package scheduler --locked
 ```
 
-The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs these checks, builds the Wasm artifact, verifies its WebAssembly magic bytes, and uploads the artifact.
+### Makefile shortcuts
+
+The Scheduler Makefile resolves the workspace root from its own location. Its commands work when invoked from the repository root or from another directory:
+
+```bash
+make -C contracts/scheduler test
+make -C contracts/scheduler fmt
+make -C contracts/scheduler clippy
+make -C contracts/scheduler build
+make -C contracts/scheduler all
+```
+
+| Target | Action |
+|---|---|
+| `test` | Runs the Scheduler package tests with the lockfile enforced. |
+| `fmt` | Checks formatting without modifying source files. |
+| `clippy` | Runs Clippy with warnings denied. |
+| `build` | Builds the Scheduler Wasm and verifies the exact expected artifact exists and is non-empty. |
+| `clean` | Runs `cargo clean` from the workspace root and removes generated Cargo build output. |
+
+The exact Wasm output path is `target/wasm32v1-none/release/scheduler.wasm` relative to the repository root. The Makefile does not search for arbitrary Wasm files.
+
+For the full command reference, see [Build and verification](docs/08-build-and-verification.md).
+
+The aggregate `all` target preserves the original combined workflow by running `build` and `test`. The standalone `test` target remains independent and does not build Wasm. The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs workspace metadata validation and the Makefile `fmt`, `test`, `clippy`, and `build` targets. It verifies the Wasm binary and uploads both `scheduler.wasm` and `scheduler-build-manifest.txt`. The manifest records the source commit, `Cargo.lock` blob SHA, locked Soroban SDK version, Rust/Cargo/Stellar CLI versions, builder image digest, binary size, and SHA-256 of the Wasm binary itself. The Wasm SHA-256 is distinct from the digest of the Actions ZIP archive.
 
 [View Soroban contract CI runs](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml).
 
@@ -199,8 +225,12 @@ The unit tests in `contracts/scheduler/src/test.rs` cover the following behavior
 | `get_missing_task_panics` | Looking up an unknown task ID is rejected. |
 | `task_stays_pending_after_deadline_until_completed` | Passing the deadline alone does not change the stored status. |
 | `done_status_remains_done_after_deadline` | A task completed on time remains `DONE` after the ledger timestamp advances. |
+| `duplicate_creation_preserves_original_task` | A rejected duplicate create leaves the original description, deadline, ID, and status unchanged. |
+| `expired_task_cannot_be_completed_twice` | A task already marked `EXPIRED` remains terminal and rejects another completion. |
+| `distinct_task_ids_coexist_without_overwrite` | Two IDs retain independent descriptions, deadlines, and statuses. |
+| `completing_missing_task_panics` | Completing an unknown ID preserves the current `Tugas tidak ditemukan` failure behavior. |
 
-The latest verified Pull Request workflow completed all 10 tests successfully. See the linked CI run for commit-specific results.
+The suite contains 14 regression and behavior tests. It includes the original 10 deadline/lifecycle cases plus four regression cases for duplicate-write preservation, terminal expiry, distinct-record isolation, and missing-task completion. CI results must be checked against the exact commit under review.
 
 ## 9. Deploy to Stellar Testnet
 
