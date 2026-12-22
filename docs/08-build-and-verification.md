@@ -50,6 +50,7 @@ make -C contracts/scheduler test
 make -C contracts/scheduler fmt
 make -C contracts/scheduler clippy
 make -C contracts/scheduler build
+make -C contracts/scheduler all
 make -C contracts/scheduler clean
 ```
 
@@ -65,13 +66,14 @@ make build
 
 | Target | Command executed at workspace root | Expected effect |
 |---|---|---|
-| `test` | `cargo test --locked --package scheduler` | Runs the Scheduler package unit tests. It does not require a Wasm build first. |
+| `test` | `cargo test --locked --package scheduler` | Runs the Scheduler package unit tests. It does not require or invoke a Wasm build. |
+| `all` | `build test` | Preserves the aggregate behavior: builds the exact Scheduler Wasm artifact, then runs the Scheduler package tests. |
 | `fmt` | `cargo fmt --all -- --check` | Checks formatting without modifying files. |
 | `clippy` | `cargo clippy --locked --package scheduler --all-targets -- -D warnings` | Runs Clippy and treats warnings as errors. |
 | `build` | `$(STELLAR) contract build --package scheduler --locked` (defaults to `stellar`) | Builds the Scheduler contract, then checks that the exact Wasm artifact exists and is non-empty. |
 | `clean` | `cargo clean` | Removes generated Cargo build output from the workspace target directory. |
 
-The `all` target retains the existing compatibility behavior and runs `test`. The default target is `build`.
+The `all` target preserves the aggregate workflow and depends on `build test`, in that order. It runs the exact Scheduler Wasm build and then the package tests. The standalone `test` target remains independent and does not invoke the Wasm build. The default target is `build`.
 
 ## Build output validation
 

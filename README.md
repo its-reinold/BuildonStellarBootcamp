@@ -114,13 +114,13 @@ Tasks are stored in Soroban persistent storage. The storage key combines the `TA
 ├── Cargo.toml
 ├── Cargo.lock
 ├── README.md
-└── contracts/
-    └── scheduler/
-        ├── Cargo.toml
-        ├── Makefile
-        └── src/
-            ├── lib.rs
-            └── test.rs
+├── contracts/
+│   └── scheduler/
+│       ├── Cargo.toml
+│       ├── Makefile
+│       └── src/
+│           ├── lib.rs
+│           └── test.rs
 └── docs/
     └── 08-build-and-verification.md
 ```
@@ -190,6 +190,7 @@ make -C contracts/scheduler test
 make -C contracts/scheduler fmt
 make -C contracts/scheduler clippy
 make -C contracts/scheduler build
+make -C contracts/scheduler all
 ```
 
 | Target | Action |
@@ -204,7 +205,7 @@ The exact Wasm output path is `target/wasm32v1-none/release/scheduler.wasm` rela
 
 For the full command reference, see [Build and verification](docs/08-build-and-verification.md).
 
-The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs workspace metadata validation and the Makefile `fmt`, `test`, `clippy`, and `build` targets. It verifies the Wasm binary and uploads both `scheduler.wasm` and `scheduler-build-manifest.txt`. The manifest records the source commit, `Cargo.lock` blob SHA, locked Soroban SDK version, Rust/Cargo/Stellar CLI versions, builder image digest, binary size, and SHA-256 of the Wasm binary itself. The Wasm SHA-256 is distinct from the digest of the Actions ZIP archive.
+The aggregate `all` target preserves the original combined workflow by running `build` and `test`. The standalone `test` target remains independent and does not build Wasm. The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs workspace metadata validation and the Makefile `fmt`, `test`, `clippy`, and `build` targets. It verifies the Wasm binary and uploads both `scheduler.wasm` and `scheduler-build-manifest.txt`. The manifest records the source commit, `Cargo.lock` blob SHA, locked Soroban SDK version, Rust/Cargo/Stellar CLI versions, builder image digest, binary size, and SHA-256 of the Wasm binary itself. The Wasm SHA-256 is distinct from the digest of the Actions ZIP archive.
 
 [View Soroban contract CI runs](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml).
 

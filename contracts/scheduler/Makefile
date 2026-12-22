@@ -6,7 +6,7 @@ STELLAR ?= stellar
 
 default: build
 
-all: test
+all: build test
 
 build:
 	cd "$(PROJECT_ROOT)" && $(STELLAR) contract build --package scheduler --locked

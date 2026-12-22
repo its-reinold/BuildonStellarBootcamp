@@ -65,9 +65,9 @@ jobs:
           test -n "$CLI_VERSION"
           echo "STELLAR_CLI_VERSION=$CLI_VERSION" >> "$GITHUB_ENV"
 
-      - name: Build Soroban contract Wasm through Makefile
+      - name: Run aggregate Makefile target (build and test)
         run: |
-          make -C contracts/scheduler build STELLAR="docker run --rm --volume \"$GITHUB_WORKSPACE:/workspace\" --workdir /workspace $STELLAR_CLI_IMAGE"
+          make -C contracts/scheduler all STELLAR="docker run --rm --volume \"$GITHUB_WORKSPACE:/workspace\" --workdir /workspace $STELLAR_CLI_IMAGE"
 
       - name: Verify Wasm artifact
         run: |
