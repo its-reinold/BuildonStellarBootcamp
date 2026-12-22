@@ -81,7 +81,7 @@ jobs:
           WASM_FILE="target/wasm32v1-none/release/scheduler.wasm"
           WASM_SHA256="$(sha256sum "$WASM_FILE" | awk '{print $1}')"
           WASM_SIZE_BYTES="$(wc -c < "$WASM_FILE" | tr -d ' ')"
-          MANIFEST="target/wasm32v1-none/release/scheduler-build-manifest.txt"
+          MANIFEST="$GITHUB_WORKSPACE/scheduler-build-manifest.txt"
 
           cat > "$MANIFEST" <<EOF
           source_commit_sha=$GITHUB_SHA
@@ -120,5 +120,5 @@ jobs:
           name: scheduler-wasm
           path: |
             target/wasm32v1-none/release/scheduler.wasm
-            target/wasm32v1-none/release/scheduler-build-manifest.txt
+            scheduler-build-manifest.txt
           if-no-files-found: error
