@@ -3,7 +3,7 @@ name: Soroban contract CI
 on:
   push:
     branches:
-      - rapikan-repo
+      - main
   pull_request:
     branches:
       - main
