@@ -1,7 +1,7 @@
 # Roadmap and Scope
 
-**Current workstream:** Phase 02 full documentation restructure  
-**Current gate:** Documentation draft for Manager review  
+**Current workstream:** Phase 02 full documentation restructure
+**Current gate:** Documentation draft for Manager review
 **Smart-contract implementation:** `NOT_AUTHORIZED`
 
 ## 1. Current Phase State

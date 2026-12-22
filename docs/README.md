@@ -1,7 +1,7 @@
 # Documentation Index
 
-**Document status:** `DRAFT`  
-**Project:** Stellar Scheduler DApp  
+**Document status:** `DRAFT`
+**Project:** Stellar Scheduler DApp
 **Specification approval:** `NOT_APPROVED`
 
 ## Purpose

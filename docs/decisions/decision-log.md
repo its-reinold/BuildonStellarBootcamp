@@ -1,6 +1,6 @@
 # Decision Log
 
-**Status:** `DRAFT`  
+**Status:** `DRAFT`
 **Owner decision:** Task ownership model is `OWNER_BASED`.
 
 ## OD-OWNER-001 — Task Ownership Model

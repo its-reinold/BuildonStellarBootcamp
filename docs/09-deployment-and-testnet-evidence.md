@@ -1,6 +1,6 @@
 # Deployment and Testnet Evidence
 
-**Current deployment status:** `NOT_VERIFIED`  
+**Current deployment status:** `NOT_VERIFIED`
 **Deployment performed in this phase:** `NO`
 
 ## 1. Current Evidence State

@@ -1,6 +1,6 @@
 # Business Rules
 
-**Status:** `DRAFT`  
+**Status:** `DRAFT`
 **Approved decision:** `OD-OWNER-001` — owner-based task ownership.
 
 ## 1. Owner Model

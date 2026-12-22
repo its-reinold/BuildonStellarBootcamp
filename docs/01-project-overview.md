@@ -1,6 +1,6 @@
 # Project Overview
 
-**Status:** `DRAFT`  
+**Status:** `DRAFT`
 **Evidence basis:** Repository source at Phase 01 commit `5b3bed1247844ea79227089c73b313e0a202a132`, plus Owner decision `OD-OWNER-001`.
 
 ## 1. Background and Problem Statement

@@ -1,6 +1,6 @@
 # Requirements
 
-**Status:** `DRAFT_NOT_APPROVED`  
+**Status:** `DRAFT_NOT_APPROVED`
 **Approved product decision:** `OD-OWNER-001` — Task ownership model is `OWNER_BASED`.
 
 ## 1. Requirement Status and Evidence
