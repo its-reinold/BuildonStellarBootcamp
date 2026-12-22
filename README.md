@@ -204,7 +204,7 @@ The exact Wasm output path is `target/wasm32v1-none/release/scheduler.wasm` rela
 
 For the full command reference, see [Build and verification](docs/08-build-and-verification.md).
 
-The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs the workspace metadata, formatting, tests, Clippy, Wasm build, binary verification, and artifact upload checks.
+The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs workspace metadata validation and the Makefile `fmt`, `test`, `clippy`, and `build` targets. It verifies the Wasm binary and uploads both `scheduler.wasm` and `scheduler-build-manifest.txt`. The manifest records the source commit, `Cargo.lock` blob SHA, locked Soroban SDK version, Rust/Cargo/Stellar CLI versions, builder image digest, binary size, and SHA-256 of the Wasm binary itself. The Wasm SHA-256 is distinct from the digest of the Actions ZIP archive.
 
 [View Soroban contract CI runs](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml).
 

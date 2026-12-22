@@ -68,7 +68,7 @@ make build
 | `test` | `cargo test --locked --package scheduler` | Runs the Scheduler package unit tests. It does not require a Wasm build first. |
 | `fmt` | `cargo fmt --all -- --check` | Checks formatting without modifying files. |
 | `clippy` | `cargo clippy --locked --package scheduler --all-targets -- -D warnings` | Runs Clippy and treats warnings as errors. |
-| `build` | `stellar contract build --package scheduler --locked` | Builds the Scheduler contract, then checks that the exact Wasm artifact exists and is non-empty. |
+| `build` | `$(STELLAR) contract build --package scheduler --locked` (defaults to `stellar`) | Builds the Scheduler contract, then checks that the exact Wasm artifact exists and is non-empty. |
 | `clean` | `cargo clean` | Removes generated Cargo build output from the workspace target directory. |
 
 The `all` target retains the existing compatibility behavior and runs `test`. The default target is `build`.
@@ -85,7 +85,11 @@ It does not use a wildcard such as `*.wasm`, because a wildcard could match a st
 
 ## CI relationship
 
-The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` performs workspace-level metadata, formatting, test, Clippy, and Soroban Wasm build checks. The Makefile shortcuts are developer conveniences; CI results must still be read from the workflow run for the exact commit being reviewed.
+The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` triggers on pushes to `main` and pull requests targeting `main`. Pull-request path filters include the workflow, Cargo files, contract source, README, and `docs/**` so documentation-only changes also receive CI checks. The workflow invokes the Makefile `fmt`, `test`, `clippy`, and `build` targets. CI supplies the pinned Stellar CLI container through the Makefile `STELLAR` override.
+
+After the Wasm build, CI records Rust/Cargo versions, the resolved locked Soroban SDK version, Stellar CLI version, source commit SHA, and `Cargo.lock` Git blob SHA. It computes SHA-256 directly from `scheduler.wasm`, writes `scheduler-build-manifest.txt`, adds the values to the GitHub Actions step summary, and uploads the Wasm binary and manifest together. The manifest's Wasm SHA-256 is not the digest of the Actions ZIP file.
+
+The workflow currently uses major-version or channel references for `actions/checkout@v4`, `dtolnay/rust-toolchain@stable`, and `actions/upload-artifact@v4`; these references are not pinned to full action commit SHAs. Treat this as a supply-chain pinning risk until official immutable action commit SHAs are independently verified and adopted.
 
 ## Verification status
 

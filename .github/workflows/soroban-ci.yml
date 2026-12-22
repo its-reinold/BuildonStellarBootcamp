@@ -13,6 +13,7 @@ on:
       - "Cargo.lock"
       - "contracts/**"
       - "README.md"
+      - "docs/**"
 
 permissions:
   contents: read
@@ -21,6 +22,8 @@ jobs:
   verify:
     name: Rust checks and Soroban Wasm build
     runs-on: ubuntu-latest
+    env:
+      STELLAR_CLI_IMAGE: docker.io/stellar/stellar-cli@sha256:8e947e8a27276237861b3ab37194d8690549c5d2c7aac0e737c0753ec00550f4
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -30,40 +33,92 @@ jobs:
         with:
           components: clippy, rustfmt
 
+      - name: Record Rust toolchain and locked SDK version
+        run: |
+          echo "RUSTC_VERSION=$(rustc --version)" >> "$GITHUB_ENV"
+          echo "CARGO_VERSION=$(cargo --version)" >> "$GITHUB_ENV"
+          SDK_VERSION="$(cargo metadata --locked --format-version 1 | jq -r '[.packages[] | select(.name == "soroban-sdk") | .version] | unique | join(",")')"
+          test "$SDK_VERSION" = "25.3.0"
+          echo "SOROBAN_SDK_VERSION=$SDK_VERSION" >> "$GITHUB_ENV"
+          echo "CARGO_LOCK_BLOB_SHA=$(git rev-parse "$GITHUB_SHA:Cargo.lock")" >> "$GITHUB_ENV"
+
       - name: Validate workspace metadata
         run: cargo metadata --locked --no-deps --format-version 1
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Check formatting through Makefile
+        run: make -C contracts/scheduler fmt
 
-      - name: Run contract tests
-        run: cargo test --locked --workspace
+      - name: Run Scheduler tests through Makefile
+        run: make -C contracts/scheduler test
 
-      - name: Run Clippy
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Run Scheduler Clippy through Makefile
+        run: make -C contracts/scheduler clippy
 
       - name: Prepare Cargo target directory for container build
         run: |
           mkdir -p target
           chmod -R a+rwX target
 
-      - name: Build Soroban contract Wasm
+      - name: Capture pinned Stellar CLI version
         run: |
-          docker run --rm \
-            --volume "${GITHUB_WORKSPACE}:/workspace" \
-            --workdir /workspace \
-            docker.io/stellar/stellar-cli@sha256:8e947e8a27276237861b3ab37194d8690549c5d2c7aac0e737c0753ec00550f4 \
-            contract build --package scheduler --locked
+          CLI_VERSION="$(docker run --rm "$STELLAR_CLI_IMAGE" --version)"
+          test -n "$CLI_VERSION"
+          echo "STELLAR_CLI_VERSION=$CLI_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build Soroban contract Wasm through Makefile
+        run: |
+          make -C contracts/scheduler build STELLAR="docker run --rm --volume \"$GITHUB_WORKSPACE:/workspace\" --workdir /workspace $STELLAR_CLI_IMAGE"
 
       - name: Verify Wasm artifact
         run: |
-          test -s target/wasm32v1-none/release/scheduler.wasm
-          file target/wasm32v1-none/release/scheduler.wasm
-          test "$(od -An -tx1 -N4 target/wasm32v1-none/release/scheduler.wasm | tr -d ' \n')" = "0061736d"
+          WASM_FILE="target/wasm32v1-none/release/scheduler.wasm"
+          test -s "$WASM_FILE"
+          file "$WASM_FILE"
+          test "$(od -An -tx1 -N4 "$WASM_FILE" | tr -d ' \\n')" = "0061736d"
 
-      - name: Upload Wasm artifact
+      - name: Generate build manifest and job summary
+        run: |
+          WASM_FILE="target/wasm32v1-none/release/scheduler.wasm"
+          WASM_SHA256="$(sha256sum "$WASM_FILE" | awk '{print $1}')"
+          WASM_SIZE_BYTES="$(wc -c < "$WASM_FILE" | tr -d ' ')"
+          MANIFEST="target/wasm32v1-none/release/scheduler-build-manifest.txt"
+
+          cat > "$MANIFEST" <<EOF
+          source_commit_sha=$GITHUB_SHA
+          cargo_lock_blob_sha=$CARGO_LOCK_BLOB_SHA
+          package=scheduler
+          soroban_sdk_version=$SOROBAN_SDK_VERSION
+          rustc_version=$RUSTC_VERSION
+          cargo_version=$CARGO_VERSION
+          stellar_cli_version=$STELLAR_CLI_VERSION
+          stellar_cli_image=$STELLAR_CLI_IMAGE
+          wasm_file=scheduler.wasm
+          wasm_size_bytes=$WASM_SIZE_BYTES
+          wasm_sha256=$WASM_SHA256
+          EOF
+
+          {
+            echo "## Scheduler Wasm build provenance"
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Cargo.lock Git blob SHA: $CARGO_LOCK_BLOB_SHA"
+            echo "- Package: scheduler"
+            echo "- Soroban SDK: $SOROBAN_SDK_VERSION"
+            echo "- Rust: $RUSTC_VERSION"
+            echo "- Cargo: $CARGO_VERSION"
+            echo "- Stellar CLI: $STELLAR_CLI_VERSION"
+            echo "- Builder image: $STELLAR_CLI_IMAGE"
+            echo "- Wasm path: $WASM_FILE"
+            echo "- Wasm size: $WASM_SIZE_BYTES bytes"
+            echo "- Wasm SHA-256: $WASM_SHA256"
+            echo ""
+            echo "The SHA-256 above is calculated from the Wasm binary itself, not from the Actions artifact ZIP."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Wasm and build manifest
         uses: actions/upload-artifact@v4
         with:
           name: scheduler-wasm
-          path: target/wasm32v1-none/release/scheduler.wasm
+          path: |
+            target/wasm32v1-none/release/scheduler.wasm
+            target/wasm32v1-none/release/scheduler-build-manifest.txt
           if-no-files-found: error

@@ -1,5 +1,6 @@
 PROJECT_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 WASM_PATH := $(PROJECT_ROOT)/target/wasm32v1-none/release/scheduler.wasm
+STELLAR ?= stellar
 
 .PHONY: default all build test fmt clippy clean
 
@@ -8,7 +9,7 @@ default: build
 all: test
 
 build:
-	cd "$(PROJECT_ROOT)" && stellar contract build --package scheduler --locked
+	cd "$(PROJECT_ROOT)" && $(STELLAR) contract build --package scheduler --locked
 	test -s "$(WASM_PATH)"
 	@printf 'Verified Scheduler Wasm: %s\n' "$(WASM_PATH)"
 
