@@ -48,9 +48,16 @@ fn complete_after_deadline_is_expired() {
 
 #[test]
 #[should_panic(expected = "Deadline harus di masa depan")]
-fn rejects_past_deadline() {
+fn rejects_deadline_at_current_timestamp() {
     let (env, contract_id) = setup();
     add(&env, &contract_id, 1, 100);
+}
+
+#[test]
+#[should_panic(expected = "Deadline harus di masa depan")]
+fn rejects_deadline_in_past() {
+    let (env, contract_id) = setup();
+    add(&env, &contract_id, 1, 99);
 }
 
 #[test]

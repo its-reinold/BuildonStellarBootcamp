@@ -196,7 +196,8 @@ The current unit tests in `contracts/scheduler/src/test.rs` cover:
 | `add_stores_pending_task` | A new task is stored as `PENDING`. |
 | `complete_at_deadline_is_done` | Completion at the exact deadline becomes `DONE`. |
 | `complete_after_deadline_is_expired` | Completion after the deadline becomes `EXPIRED`. |
-| `rejects_past_deadline` | A deadline equal to the current timestamp is rejected. |
+| `rejects_deadline_at_current_timestamp` | A deadline equal to the current ledger timestamp is rejected. |
+| `rejects_deadline_in_past` | A deadline earlier than the current ledger timestamp is rejected. |
 | `rejects_duplicate_id` | Reusing a task ID is rejected. |
 | `rejects_second_completion` | Completing an already completed task is rejected. |
 | `get_missing_task_panics` | Reading an unknown ID is rejected. |
