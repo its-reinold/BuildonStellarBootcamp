@@ -124,8 +124,7 @@ fn duplicate_creation_preserves_original_task() {
     client.add_schedule(&1, &original_description, &200);
 
     let replacement_description = String::from_str(&env, "Replacement task");
-    let duplicate_result =
-        client.try_add_schedule(&1, &replacement_description, &300);
+    let duplicate_result = client.try_add_schedule(&1, &replacement_description, &300);
     assert!(duplicate_result.is_err());
 
     let stored = client.get_schedule(&1);
