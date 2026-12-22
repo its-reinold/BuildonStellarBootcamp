@@ -1,23 +1,23 @@
 # Stellar Scheduler DApp
 
+**Deadline-aware task tracking built with Rust and Stellar Soroban.**
+
 [![Soroban contract CI](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml/badge.svg?branch=rapikan-repo)](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml)
 
-A Rust smart contract built with Stellar Soroban for creating tasks with deadlines and recording completion outcomes on-chain. Each task stores an ID, description, Unix timestamp deadline, and lifecycle status. The contract exposes three operations: create a task, complete a pending task, and read a task by ID.
-
-> **Project status:** contract source, unit tests, and CI build are implemented. A current Testnet deployment has **not** been verified. The Contract ID is therefore intentionally marked as pending redeployment.
+> **Implementation status:** The contract, 10 unit tests, and automated Wasm build are in place. A deployment of the current build to Stellar Testnet has not yet been verified, so no active Contract ID is published.
 
 ## Contents
 
 - [1. Project overview](#1-project-overview)
-- [2. Features and contract interface](#2-features-and-contract-interface)
-- [3. Task lifecycle and business rules](#3-task-lifecycle-and-business-rules)
+- [2. Contract interface](#2-contract-interface)
+- [3. Task lifecycle and deadline rules](#3-task-lifecycle-and-deadline-rules)
 - [4. Data model](#4-data-model)
-- [5. Project structure](#5-project-structure)
-- [6. Requirements](#6-requirements)
-- [7. Build, test, and verify](#7-build-test-and-verify)
-- [8. Test coverage](#8-test-coverage)
+- [5. Repository structure](#5-repository-structure)
+- [6. Prerequisites](#6-prerequisites)
+- [7. Build and verification](#7-build-and-verification)
+- [8. Unit test coverage](#8-unit-test-coverage)
 - [9. Deploy to Stellar Testnet](#9-deploy-to-stellar-testnet)
-- [10. Invoke the contract](#10-invoke-the-contract)
+- [10. Call the contract](#10-call-the-contract)
 - [11. Deployment record](#11-deployment-record)
 - [12. Historical screenshots](#12-historical-screenshots)
 - [13. Known limitations](#13-known-limitations)
@@ -25,87 +25,85 @@ A Rust smart contract built with Stellar Soroban for creating tasks with deadlin
 
 ## 1. Project overview
 
-Stellar Scheduler demonstrates how a Soroban smart contract can store task data and evaluate a task's completion time against the ledger timestamp.
+Stellar Scheduler is a Rust smart contract that stores tasks on the Stellar Soroban network. Each task has a unique numeric ID, a description, a deadline, and a status.
 
-The contract does **not** run a background scheduler. A task remains `PENDING` until a caller invokes `complete_task`. At that point, the contract compares the current ledger timestamp with the task deadline and stores the final result.
+The contract provides three operations:
 
-### Scope
+- **Create a task** with a deadline that is later than the current ledger timestamp.
+- **Complete a task** and record whether it was completed on time.
+- **Read a task** by its numeric ID.
 
-**Implemented**
+The purpose of this project is to demonstrate how a smart contract can use the ledger timestamp to evaluate task deadlines and store the result on-chain.
 
-- Create a task with a unique numeric ID.
-- Reject a deadline that is not strictly in the future at creation time.
-- Store the initial status as `PENDING`.
-- Mark a pending task as `DONE` when completed at or before its deadline.
-- Mark a pending task as `EXPIRED` when completed after its deadline.
-- Reject attempts to complete a task that is already in a terminal state.
-- Read a task by ID.
+**Important:** The contract does not run a background scheduler. A task remains `PENDING` after its deadline until someone calls `complete_task`. The contract evaluates the deadline only when that function is called.
 
-**Not implemented**
+## 2. Contract interface
 
-- Wallet-based task ownership or authorization.
-- Automatic/background deadline processing.
-- Task editing, deletion, transfer, reminders, or recurring schedules.
-- A frontend application.
+The public interface is implemented in `contracts/scheduler/src/lib.rs`.
 
-## 2. Features and contract interface
-
-The public contract interface is defined in `contracts/scheduler/src/lib.rs`.
-
-| Function | Parameters | Result | Validation and errors |
+| Function | Parameters | Behavior | Validation |
 |---|---|---|---|
-| `add_schedule` | `id: u64`, `description: String`, `deadline: u64` | Stores a new task with `PENDING` status. | Deadline must be greater than the current ledger timestamp. ID must not already exist. Panics with `Deadline harus di masa depan` or `ID tugas sudah dipakai`. |
-| `complete_task` | `id: u64` | Stores `DONE` or `EXPIRED` for a pending task. | Task must exist and still be `PENDING`. Panics with `Tugas tidak ditemukan` or `Tugas sudah diselesaikan`. |
-| `get_schedule` | `id: u64` | Returns the stored `Task`. | Task must exist. Panics with `Jadwal tidak ditemukan`. |
+| `add_schedule` | `id: u64`, `description: String`, `deadline: u64` | Stores a new task with `PENDING` status. | Deadline must be later than the current ledger timestamp. The ID must not already exist. |
+| `complete_task` | `id: u64` | Changes a pending task to `DONE` or `EXPIRED`. | The task must exist and still be `PENDING`. |
+| `get_schedule` | `id: u64` | Returns the stored task. | The task must exist. |
 
-The current function signatures are intentionally kept small and unchanged. The errors above describe the panic messages in the current source code; they are not a custom, typed contract error enum.
+The current implementation uses panic messages for invalid operations:
 
-## 3. Task lifecycle and business rules
-
-### Deadline rules
-
-| Condition | Stored status |
+| Condition | Current message |
 |---|---|
-| Task is created with a future deadline | `PENDING` |
-| `complete_task` is called at or before the deadline | `DONE` |
-| `complete_task` is called after the deadline | `EXPIRED` |
-| Deadline passes but nobody calls `complete_task` | Remains `PENDING` |
-| `complete_task` is called after status becomes `DONE` or `EXPIRED` | Rejected |
+| Deadline is not in the future | `Deadline harus di masa depan` |
+| Task ID already exists | `ID tugas sudah dipakai` |
+| Task does not exist during completion | `Tugas tidak ditemukan` |
+| Task has already been completed | `Tugas sudah diselesaikan` |
+| Task does not exist during lookup | `Jadwal tidak ditemukan` |
 
-The comparison is strict on expiry: `current_timestamp > deadline` produces `EXPIRED`. Equality with the deadline is still `DONE`.
+These are panic messages in the current source code, not a typed contract error enum.
+
+## 3. Task lifecycle and deadline rules
+
+The contract applies the following rules:
+
+| Event | Result |
+|---|---|
+| A task is created with a future deadline | `PENDING` |
+| `complete_task` is called before the deadline | `DONE` |
+| `complete_task` is called exactly at the deadline | `DONE` |
+| `complete_task` is called after the deadline | `EXPIRED` |
+| The deadline passes but `complete_task` is not called | Remains `PENDING` |
+| Completion is requested after the task is already `DONE` or `EXPIRED` | Rejected |
+
+The expiry condition is strict: the contract stores `EXPIRED` only when the current ledger timestamp is greater than the deadline. A timestamp equal to the deadline is still considered on time.
 
 ### Lifecycle diagram
 
 ```mermaid
 flowchart TD
-    A[add_schedule] --> B{Deadline > ledger timestamp?}
+    A[add_schedule] --> B{Deadline is in the future?}
     B -- No --> X[Reject creation]
     B -- Yes --> C[PENDING]
     C --> D{complete_task called?}
     D -- No --> C
-    D -- Yes --> E{Ledger timestamp > deadline?}
+    D -- Yes --> E{Current time > deadline?}
     E -- No --> F[DONE]
     E -- Yes --> G[EXPIRED]
     F --> H[Further completion rejected]
     G --> H
 ```
 
-A task is not automatically marked expired when time passes. The transition from `PENDING` to `EXPIRED` happens only when `complete_task` is invoked after the deadline.
-
 ## 4. Data model
 
-The `Task` contract type contains four fields:
+Each stored `Task` contains four fields:
 
-| Field | Type | Meaning |
+| Field | Type | Description |
 |---|---|---|
-| `id` | `u64` | Numeric task identifier. |
-| `description` | Soroban `String` | Human-readable task description. |
-| `deadline` | `u64` | Unix timestamp in seconds. |
-| `status` | Soroban `Symbol` | `PENDING`, `DONE`, or `EXPIRED`. |
+| `id` | `u64` | Unique numeric task ID within this contract instance. |
+| `description` | Soroban `String` | Text describing the task. |
+| `deadline` | `u64` | Deadline as a Unix timestamp in seconds. |
+| `status` | Soroban `Symbol` | One of `PENDING`, `DONE`, or `EXPIRED`. |
 
-Tasks are stored in Soroban persistent storage under a key composed of the `TASK` symbol and the numeric task ID. IDs are global within this contract instance; they are not scoped by wallet address.
+Tasks are stored in Soroban persistent storage. The storage key combines the `TASK` symbol and the numeric task ID. IDs are global within the contract instance; they are not separated by wallet address.
 
-## 5. Project structure
+## 5. Repository structure
 
 ```text
 .
@@ -125,24 +123,24 @@ Tasks are stored in Soroban persistent storage under a key composed of the `TASK
             └── test.rs
 ```
 
-The root `Cargo.toml` defines a Cargo workspace that discovers contract crates under `contracts/*`. The active contract package is named `scheduler`.
+The root `Cargo.toml` defines a Cargo workspace that discovers contract packages under `contracts/*`. The active contract package is named `scheduler`.
 
-The optimized contract artifact is expected at:
+The optimized Wasm artifact is generated at:
 
 ```text
 target/wasm32v1-none/release/scheduler.wasm
 ```
 
-Generated build output is excluded from Git by `.gitignore`.
+Build output is excluded from version control by `.gitignore`.
 
-## 6. Requirements
+## 6. Prerequisites
 
-Install:
+Install the following tools:
 
 - Rust toolchain and Cargo.
-- The `wasm32v1-none` Rust target.
-- Stellar CLI for Soroban build and deployment.
-- Docker only if you want to reproduce the container-based build used by CI.
+- The `wasm32v1-none` compilation target.
+- Stellar CLI for Soroban build, deployment, and contract interaction.
+- Docker if you want to reproduce the container-based Wasm build used by CI.
 
 Add the WebAssembly target:
 
@@ -150,7 +148,7 @@ Add the WebAssembly target:
 rustup target add wasm32v1-none
 ```
 
-Check installed tools:
+Check the installed versions:
 
 ```bash
 rustc --version
@@ -158,17 +156,17 @@ cargo --version
 stellar --version
 ```
 
-The workspace uses Soroban SDK 25. The committed `Cargo.lock` records the resolved dependency versions; use `--locked` for verification and build commands.
+This workspace uses Soroban SDK 25. The committed `Cargo.lock` records the resolved dependency versions. Use `--locked` when running verification and build commands.
 
-## 7. Build, test, and verify
+## 7. Build and verification
 
-Run from the repository root:
+Run these commands from the repository root:
 
 ```bash
-# Validate workspace metadata without changing the lockfile
+# Validate workspace metadata
 cargo metadata --locked --no-deps --format-version 1
 
-# Check formatting
+# Check Rust formatting
 cargo fmt --all -- --check
 
 # Run all workspace tests
@@ -177,38 +175,38 @@ cargo test --locked --workspace
 # Run Clippy and fail on warnings
 cargo clippy --locked --workspace --all-targets -- -D warnings
 
-# Build the optimized Soroban Wasm artifact
+# Build the optimized Soroban contract
 stellar contract build --package scheduler --locked
 ```
 
-### CI verification
+The GitHub Actions workflow at `.github/workflows/soroban-ci.yml` runs these checks, builds the Wasm artifact, verifies its WebAssembly magic bytes, and uploads the artifact.
 
-The workflow at `.github/workflows/soroban-ci.yml` runs the same metadata, formatting, test, and Clippy checks, then builds the Soroban Wasm artifact in the official Stellar CLI container. It verifies the Wasm file exists and begins with the WebAssembly magic bytes before uploading the artifact.
+[View Soroban contract CI runs](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml).
 
-Open [the repository's CI runs](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml) to inspect the latest result. The badge at the top of this README tracks the `rapikan-repo` branch; it does not claim that a Testnet deployment exists.
+## 8. Unit test coverage
 
-## 8. Test coverage
+The unit tests in `contracts/scheduler/src/test.rs` cover the following behavior:
 
-The current unit tests in `contracts/scheduler/src/test.rs` cover:
-
-| Test | Expected behavior |
+| Test | Expected result |
 |---|---|
 | `add_stores_pending_task` | A new task is stored as `PENDING`. |
 | `complete_at_deadline_is_done` | Completion at the exact deadline becomes `DONE`. |
 | `complete_after_deadline_is_expired` | Completion after the deadline becomes `EXPIRED`. |
-| `rejects_deadline_at_current_timestamp` | A deadline equal to the current ledger timestamp is rejected. |
-| `rejects_deadline_in_past` | A deadline earlier than the current ledger timestamp is rejected. |
-| `rejects_duplicate_id` | Reusing a task ID is rejected. |
-| `rejects_second_completion` | Completing an already completed task is rejected. |
-| `get_missing_task_panics` | Reading an unknown ID is rejected. |
-| `task_stays_pending_after_deadline_until_completed` | Passing the deadline alone does not mutate the stored status. |
-| `done_status_remains_done_after_deadline` | A task completed on time remains `DONE` when the ledger timestamp later advances. |
+| `rejects_deadline_at_current_timestamp` | A deadline equal to the current timestamp is rejected. |
+| `rejects_deadline_in_past` | A deadline earlier than the current timestamp is rejected. |
+| `rejects_duplicate_id` | Reusing an existing task ID is rejected. |
+| `rejects_second_completion` | Completing a task more than once is rejected. |
+| `get_missing_task_panics` | Looking up an unknown task ID is rejected. |
+| `task_stays_pending_after_deadline_until_completed` | Passing the deadline alone does not change the stored status. |
+| `done_status_remains_done_after_deadline` | A task completed on time remains `DONE` after the ledger timestamp advances. |
 
-The list describes the committed test suite. See the CI run linked above for the executed result associated with a specific commit.
+The latest verified Pull Request workflow completed all 10 tests successfully. See the linked CI run for commit-specific results.
 
 ## 9. Deploy to Stellar Testnet
 
-Deployment is a separate, owner-operated step. Build first, then generate and fund a Testnet identity:
+Deployment is a separate operation and must be performed by the repository owner.
+
+First, build the Scheduler contract and create a funded Testnet identity:
 
 ```bash
 stellar contract build --package scheduler --locked
@@ -216,7 +214,7 @@ stellar contract build --package scheduler --locked
 stellar keys generate deployer --network testnet --fund
 ```
 
-Deploy the artifact produced by the build:
+Deploy the generated Wasm artifact:
 
 ```bash
 stellar contract deploy \
@@ -225,19 +223,21 @@ stellar contract deploy \
   --network testnet
 ```
 
-Record the Contract ID printed by the successful deployment. Do not copy an ID from an earlier deployment unless it has been verified to refer to this Scheduler Wasm build.
+After a successful deployment, save the Contract ID returned by Stellar CLI and verify that it belongs to this Scheduler build.
 
-Keep secret keys, seed phrases, and local Stellar configuration out of the repository. The `.gitignore` excludes `.env` and `.stellar/`, but secrets must still be handled carefully.
+Do not commit secret keys, seed phrases, or local Stellar configuration. Keep deployment credentials on the local machine.
 
-## 10. Invoke the contract
+## 10. Call the contract
 
-After deployment, set the actual Contract ID returned by Stellar CLI in your shell:
+After deployment, set the Contract ID returned by Stellar CLI:
 
 ```bash
 export CONTRACT_ID="PASTE_THE_VERIFIED_CONTRACT_ID_HERE"
 ```
 
-Create a task. The example deadline `1893456000` is 2030-01-01 00:00:00 UTC:
+### Create a task
+
+The example deadline `1893456000` corresponds to 2030-01-01 00:00:00 UTC.
 
 ```bash
 stellar contract invoke \
@@ -251,7 +251,7 @@ stellar contract invoke \
   --deadline 1893456000
 ```
 
-Complete the task:
+### Complete a task
 
 ```bash
 stellar contract invoke \
@@ -263,7 +263,7 @@ stellar contract invoke \
   --id 1
 ```
 
-Read the task:
+### Read a task
 
 ```bash
 stellar contract invoke \
@@ -275,24 +275,24 @@ stellar contract invoke \
   --id 1
 ```
 
-The `--id` option identifies the deployed contract. Arguments after the `--` separator are passed to the selected contract function.
+The `--id` option specifies the deployed contract. The function name and its arguments are supplied after the `--` separator.
 
 ## 11. Deployment record
 
-| Field | Current value |
+| Item | Status |
 |---|---|
-| Network intended for deployment | Stellar Soroban Testnet |
+| Target network | Stellar Soroban Testnet |
 | Contract package | `scheduler` |
 | Wasm artifact | `scheduler.wasm` |
-| Contract ID | **TBD — redeployment required** |
+| Current Contract ID | **Pending redeployment** |
 | Deployment transaction | Not recorded |
 | Deployment verification | Pending |
 
-No current Testnet Contract ID or successful deployment transaction is claimed in this repository. This section must be updated only after deploying the Scheduler Wasm and independently checking the returned Contract ID and transaction.
+A Contract ID must be added only after the current Scheduler Wasm has been deployed and the returned ID and transaction have been verified. No previous Contract ID is reused as evidence of the current build.
 
 ## 12. Historical screenshots
 
-The following image links were present in the earlier README and are retained for reference. Their provenance and whether they show the current Scheduler contract have not been independently verified. They are **not** presented as proof of the current deployment.
+The following screenshots were included in an earlier version of the README. They are kept here as historical references only. Their origin and relationship to the current Scheduler build have not been verified, so they must not be treated as proof of the current Testnet deployment.
 
 <details>
 <summary>Show historical Testnet screenshots</summary>
@@ -303,26 +303,28 @@ The following image links were present in the earlier README and are retained fo
 
 </details>
 
-After a new Scheduler deployment, replace these references with screenshots showing the actual new Contract ID and successful Scheduler function calls.
+After deploying the current Scheduler build, replace these images with screenshots that show the verified Contract ID and successful calls to the Scheduler functions.
 
 ## 13. Known limitations
 
-1. **No authorization or ownership:** anyone who can invoke the contract can create tasks, complete tasks, and read task data by ID. The contract does not call `require_auth` and stores no owner address.
-2. **No storage TTL renewal:** the contract writes to persistent storage but does not extend entry TTL. Long-term availability therefore requires a separately designed TTL and archival strategy.
-3. **No automatic expiry:** tasks remain `PENDING` after their deadline until `complete_task` is called.
-4. **Global task IDs:** IDs are unique only within this contract instance and are not namespaced by wallet address.
-5. **Panic-based error handling:** current entry points use `panic!` and `expect` for invalid conditions rather than returning a typed error enum.
-6. **Limited task management:** update, delete, transfer, recurring schedules, reminders, and frontend functionality are not implemented.
+The current contract has the following limitations:
 
-These limitations are explicit properties of the current code. The README does not claim that they have already been solved.
+1. **No wallet authorization or ownership.** Any account can create, complete, or read tasks. The contract does not call `require_auth` and does not store an owner address.
+2. **No persistent-storage TTL extension.** The contract does not renew the lifetime of stored entries. Long-term data availability requires a separate TTL and archival strategy.
+3. **No automatic deadline processing.** A task remains `PENDING` after its deadline until `complete_task` is called.
+4. **Global task IDs.** IDs are unique within the contract instance and are not scoped to wallet addresses.
+5. **Panic-based validation.** Invalid operations currently use `panic!` and `expect` instead of returning a typed error.
+6. **Limited task management.** Updating, deleting, transferring, or recurring tasks is not supported. Off-chain reminders and a frontend are also outside the current implementation.
+
+These limitations describe the behavior of the committed source code. They are not features that the project claims to have completed.
 
 ## 14. Roadmap
 
-Possible follow-up work, subject to a separate design review and implementation approval:
+Potential improvements for a future development phase:
 
-1. Specify an owner-based data model and explicit authorization rules.
-2. Decide whether IDs should remain global or become owner-scoped.
+1. Define an owner-based task model and explicit authorization rules.
+2. Decide whether task IDs should remain global or become owner-scoped.
 3. Design persistent-storage TTL renewal and archival recovery.
-4. Replace panic-only error handling with a documented error model without breaking the intended interface.
-5. Extend unit and integration tests for authorization, storage lifecycle, and failure paths.
-6. Consider off-chain reminders, recurring tasks, and a wallet-connected frontend as separate extensions.
+4. Introduce a documented error type for invalid contract operations.
+5. Expand tests for authorization, storage lifecycle, and failure cases.
+6. Consider off-chain reminders, recurring tasks, and a wallet-connected frontend as separate features.
