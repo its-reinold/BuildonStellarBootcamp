@@ -1,0 +1,69 @@
+name: Soroban contract CI
+
+on:
+  push:
+    branches:
+      - rapikan-repo
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/soroban-ci.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "contracts/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Rust checks and Soroban Wasm build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Validate workspace metadata
+        run: cargo metadata --locked --no-deps --format-version 1
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run contract tests
+        run: cargo test --locked --workspace
+
+      - name: Run Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Prepare Cargo target directory for container build
+        run: |
+          mkdir -p target
+          chmod -R a+rwX target
+
+      - name: Build Soroban contract Wasm
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}:/workspace" \
+            --workdir /workspace \
+            docker.io/stellar/stellar-cli@sha256:8e947e8a27276237861b3ab37194d8690549c5d2c7aac0e737c0753ec00550f4 \
+            contract build --package scheduler --locked
+
+      - name: Verify Wasm artifact
+        run: |
+          test -s target/wasm32v1-none/release/scheduler.wasm
+          file target/wasm32v1-none/release/scheduler.wasm
+          test "$(od -An -tx1 -N4 target/wasm32v1-none/release/scheduler.wasm | tr -d ' \n')" = "0061736d"
+
+      - name: Upload Wasm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduler-wasm
+          path: target/wasm32v1-none/release/scheduler.wasm
+          if-no-files-found: error
