@@ -2,7 +2,7 @@
 
 **Deadline-aware task tracking built with Rust and Stellar Soroban.**
 
-[![Soroban contract CI](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml/badge.svg?branch=rapikan-repo)](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml)
+[![Soroban contract CI](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml/badge.svg?branch=main)](https://github.com/its-reinold/BuildonStellarBootcamp/actions/workflows/soroban-ci.yml)
 
 > **Implementation status:** The contract, 10 unit tests, and automated Wasm build are in place. A deployment of the current build to Stellar Testnet has not yet been verified, so no active Contract ID is published.
 
