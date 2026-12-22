@@ -1,16 +1,25 @@
+PROJECT_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+WASM_PATH := $(PROJECT_ROOT)/target/wasm32v1-none/release/scheduler.wasm
+
+.PHONY: default all build test fmt clippy clean
+
 default: build
 
 all: test
 
-test: build
-	cargo test
-
 build:
-	stellar contract build
-	@ls -l target/wasm32v1-none/release/*.wasm
+	cd "$(PROJECT_ROOT)" && stellar contract build --package scheduler --locked
+	test -s "$(WASM_PATH)"
+	@printf 'Verified Scheduler Wasm: %s\n' "$(WASM_PATH)"
+
+test:
+	cd "$(PROJECT_ROOT)" && cargo test --locked --package scheduler
 
 fmt:
-	cargo fmt --all
+	cd "$(PROJECT_ROOT)" && cargo fmt --all -- --check
+
+clippy:
+	cd "$(PROJECT_ROOT)" && cargo clippy --locked --package scheduler --all-targets -- -D warnings
 
 clean:
-	cargo clean
+	cd "$(PROJECT_ROOT)" && cargo clean
