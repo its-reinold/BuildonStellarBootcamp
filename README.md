@@ -1,143 +1,191 @@
-Stellar Scheduler DApp
+# Stellar Scheduler DApp
 
-Decentralized Task Scheduling on Stellar Soroban
+Stellar Scheduler DApp is a Rust smart contract for creating tasks with Unix-timestamp deadlines and recording whether a task was completed on time (`DONE`) or after its deadline (`EXPIRED`) on the Stellar Soroban platform. The current contract exposes three entry points—`add_schedule`, `complete_task`, and `get_schedule`—and stores task records in Soroban persistent storage. This repository contains the contract source and local tests; a current Testnet deployment has not yet been verified.
 
-Submission Information
+## Features
 
-This project was built as a workshop submission and satisfies all requirements:
+| Function | Parameters | Behavior | Errors |
+|---|---|---|---|
+| `add_schedule` | `id: u64`, `description: String`, `deadline: u64` | Creates a task with `PENDING` status. The deadline must be strictly later than the current ledger timestamp. | Panics if the deadline is not in the future or the task ID has already been used. |
+| `complete_task` | `id: u64` | Completes a task that is still `PENDING`. It records `DONE` when the current ledger timestamp is less than or equal to the deadline; otherwise it records `EXPIRED`. | Panics if the task does not exist or is no longer `PENDING`. |
+| `get_schedule` | `id: u64` | Returns the stored task, including its ID, description, deadline, and status. | Panics if the task does not exist. |
 
-Built using Soroban Smart Contract (Rust)
-Application is different from workshop example
-Includes clear README in English
-Includes Testnet Contract ID
-Includes Testnet interaction screenshot
-Repository name matches the project context
-Project Overview
+### Task data
 
-Stellar Scheduler DApp is a decentralized task scheduling system deployed on the Stellar Soroban blockchain.
+Each task stores:
 
-The smart contract allows users to create tasks with deadlines and automatically determine whether a task is completed on time or expired.
+- `id`: numeric task identifier.
+- `description`: task description.
+- `deadline`: Unix timestamp in seconds.
+- `status`: `PENDING`, `DONE`, or `EXPIRED`.
 
-Unlike traditional productivity apps that rely on centralized databases, this scheduler stores tasks on-chain, ensuring transparency, persistence, and trustless verification.
+A task remains `PENDING` after its deadline until `complete_task` is called. The contract does not run a background scheduler or update task states automatically.
 
-This project demonstrates how Soroban smart contracts can be used for time-based automation and productivity tools.
+## Project Structure
 
-Project Vision
+```text
+.
+├── .gitignore
+├── Cargo.toml
+├── Cargo.lock
+├── README.md
+└── contracts/
+    └── scheduler/
+        ├── Cargo.toml
+        ├── Makefile
+        └── src/
+            ├── lib.rs
+            └── test.rs
+```
 
-The goal of this project is to explore how blockchain can be used for trustless task management and time validation.
+The workspace discovers contract crates under `contracts/*`. The active package is named `scheduler`, so the expected optimized Wasm artifact is `target/wasm32v1-none/release/scheduler.wasm`.
 
-We aim to:
+## Prerequisites
 
-Eliminate reliance on centralized productivity platforms
-Provide tamper-proof task tracking
-Enable deadline verification using blockchain timestamps
-Demonstrate real-world Soroban use cases
-Smart Contract Features
-Add Schedule (Create Task)
+Install the following tools before building:
 
-Create a task with a specific deadline.
+- Rust toolchain with Cargo.
+- The WebAssembly target `wasm32v1-none`.
+- Stellar CLI.
 
-Stored data:
+Add the target with:
 
-Task ID
-Description
-Deadline (Unix Timestamp)
-Status (PENDING by default)
+```bash
+rustup target add wasm32v1-none
+```
 
-Validation:
+Check the installed tool versions:
 
-Deadline must be in the future
+```bash
+rustc --version
+cargo --version
+stellar --version
+```
 
-Function:
-add_schedule(id, description, deadline)
+The workspace uses Soroban SDK 25. The committed lockfile pins the resolved dependency versions for reproducible Cargo builds.
 
-Complete Task
+## Build and Test
 
-Mark a task as completed and automatically verify deadline status.
+Run these commands from the repository root:
 
-Smart contract logic:
+```bash
+# Validate workspace metadata
+cargo metadata --no-deps --format-version 1
 
-If completed before deadline → DONE
-If completed after deadline → EXPIRED
+# Check Rust formatting
+cargo fmt --all -- --check
 
-Function:
-complete_task(id)
+# Run the contract unit tests
+cargo test
 
-Get Schedule
+# Run Clippy and treat warnings as errors
+cargo clippy --all-targets -- -D warnings
 
-Retrieve task details by ID.
+# Build the optimized Soroban Wasm artifact
+stellar contract build
+```
 
-Returns:
+The compiled contract should be available at:
 
-ID
-Description
-Deadline
-Status
+```text
+target/wasm32v1-none/release/scheduler.wasm
+```
 
-Function:
-get_schedule(id)
+The Makefile in `contracts/scheduler` also provides `build`, `test`, `fmt`, and `clean` targets.
 
-Why Blockchain for Scheduling?
+## Deploy to Testnet
 
-This DApp guarantees:
+Deployment is an owner-operated step. It creates or uses a funded Testnet identity and submits the compiled Scheduler contract:
 
-Immutable task records
-Trustless deadline verification using ledger timestamp
-Transparent task history
-No centralized database
-Stellar Network Benefits
-Fast execution
-Extremely low fees
-Secure smart contract environment
-Global decentralized infrastructure
-Smart Contract Details
+```bash
+# Add the Wasm target if it is not installed
+rustup target add wasm32v1-none
 
-Network: Stellar Soroban Testnet
+# Build the Scheduler contract
+stellar contract build
 
-Contract ID: CAEET6P2FWW2L6CXHHC3QOXRAHMJLDNEOIY6EIZSNY62Y4VMPA4IUE
-PASTE_YOUR_DEPLOYED_CONTRACT_ID_HERE
+# Generate and fund a Testnet identity
+stellar keys generate deployer --network testnet --fund
 
-Testnet Screenshot
+# Deploy the contract and record the Contract ID returned by the CLI
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/scheduler.wasm \
+  --source-account deployer \
+  --network testnet
+```
 
-Add screenshot file to repository:
+Keep the generated identity local. Do not commit secret keys, seed phrases, or local Stellar configuration to this repository.
 
-<img width="1979" height="1122" alt="image" src="https://github.com/user-attachments/assets/9cd753b0-889a-4dcc-8e55-f4cc52a47486" />
+## Interact
 
-<img width="2035" height="870" alt="image" src="https://github.com/user-attachments/assets/93ac59fe-5dd0-4f22-83f4-2d0ffb3d179f" />
+After deployment, set `CONTRACT_ID` in your shell to the actual Contract ID returned by Stellar CLI. Then invoke the contract functions:
 
-Caption example:
-Screenshot showing successful interaction with SchedulerContract on Stellar Soroban Testnet.
+```bash
+# Create a task. The example deadline is 2030-01-01 00:00:00 UTC.
+stellar contract invoke \
+  --id "$CONTRACT_ID" \
+  --source-account deployer \
+  --network testnet \
+  -- \
+  add_schedule \
+  --id 1 \
+  --description "Finish the project assignment" \
+  --deadline 1893456000
 
-Tech Stack
-Rust
-Soroban SDK
-Stellar Blockchain
-Smart Contracts
-How To Interact
+# Complete the task and let the contract compare the ledger timestamp
+stellar contract invoke \
+  --id "$CONTRACT_ID" \
+  --source-account deployer \
+  --network testnet \
+  -- \
+  complete_task \
+  --id 1
 
-After deployment, call the contract functions:
+# Read the task
+stellar contract invoke \
+  --id "$CONTRACT_ID" \
+  --source-account deployer \
+  --network testnet \
+  -- \
+  get_schedule \
+  --id 1
+```
 
-add_schedule() → Create new task
-complete_task() → Complete and verify task
-get_schedule() → Retrieve task details
-Future Improvements
+The `--` separator marks the beginning of the contract function and its arguments. Use a real Contract ID and a funded Testnet identity when running these commands.
 
-Planned upgrades:
+## Deployed Contract
 
-Task ownership using wallet address
-Multiple tasks per user
-Task reminders via off-chain service
-Recurring schedules
-Frontend dashboard
-Integration with Stellar wallets
-Suggested Repository Name
+| Field | Value |
+|---|---|
+| Network | Stellar Soroban Testnet |
+| Contract ID | **TBD (redeploy required)** |
 
-stellar-scheduler-dapp
+The previously listed Contract ID is intentionally not retained. A new deployment must be performed from the Scheduler Wasm artifact, and its returned Contract ID must be checked before this section is updated.
 
-Submission Checklist
-Unique Soroban DApp
-English README
-Smart contract deployed
-Contract ID included
-Screenshot included
-Ready for submission
+## Testnet Screenshots
+
+The existing image links are retained from the earlier README. Their contents and relationship to the current Scheduler contract have not been independently verified. Replace or reconfirm them after deploying the current Scheduler build.
+
+![Existing Testnet screenshot 1](https://github.com/user-attachments/assets/9cd753b0-889a-4dcc-8e55-f4cc52a47486)
+
+![Existing Testnet screenshot 2](https://github.com/user-attachments/assets/93ac59fe-5dd0-4f22-83f4-2d0ffb3d179f)
+
+## Known Limitations
+
+- **No authorization or ownership checks:** any account may create a task, complete a task, or read a task by ID. The contract does not associate tasks with wallet addresses.
+- **Persistent-storage TTL is not extended:** the current implementation does not renew the lifetime of stored task entries. Data availability is therefore subject to Soroban storage archival and restoration rules.
+- **No automatic expiry:** a task remains `PENDING` after its deadline until someone calls `complete_task`.
+- **Global task IDs:** task IDs are not scoped by owner, and duplicate IDs are rejected rather than namespaced.
+- **Limited lifecycle operations:** the contract currently has no task update, delete, transfer, or recurring-task function.
+
+These are documented limitations of the current implementation, not features that this repository claims to provide.
+
+## Roadmap
+
+Potential follow-up work, subject to separate design and implementation review:
+
+1. Add wallet-based task ownership and an explicit authorization policy.
+2. Decide whether task IDs should be global or owner-scoped.
+3. Define a persistent-storage TTL renewal and archival recovery strategy.
+4. Expand contract tests, including authorization, storage, and edge-case coverage.
+5. Consider off-chain reminders, recurring schedules, and a wallet-connected frontend as separate extensions.
