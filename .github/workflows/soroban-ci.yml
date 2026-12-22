@@ -42,6 +42,11 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
+      - name: Prepare Cargo target directory for container build
+        run: |
+          mkdir -p target
+          chmod -R a+rwX target
+
       - name: Build Soroban contract Wasm
         run: |
           docker run --rm \
