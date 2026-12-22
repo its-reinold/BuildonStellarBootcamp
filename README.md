@@ -1,23 +1,59 @@
 # Stellar Scheduler DApp
 
-## Project Overview
+A Rust smart-contract prototype for recording scheduled tasks on Stellar Soroban. The current scheduler implementation stores a task description, deadline, and status in Soroban persistent storage. Owner-based task ownership is an approved product requirement; its exact contract interface and storage design remain under specification review.
 
-Stellar Scheduler DApp is a Soroban smart-contract prototype for recording tasks with deadlines and retrieving their stored status. The scheduler contract is implemented in Rust in `contracts/notes/src/lib.rs` and uses the Stellar Soroban SDK.
+> **Project status:** Documentation is being restructured. The owner-based target is not implemented by the current contract. Build, test, deployment, and bootcamp-submission status have not been independently verified.
 
-The current repository contains smart-contract crates only. It does not contain a frontend, wallet integration, or off-chain reminder service.
+## Project Status
 
-## Current Project Status
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Scheduler source | `IMPLEMENTED_VERIFIED` | `contracts/notes/src/lib.rs` defines `SchedulerContract` and three public functions. |
+| Owner-based ownership | `OWNER_DECIDED` / `NOT_IMPLEMENTED` | Project Owner decision `OD-OWNER-001`; current `Task` has no owner field or authorization check. |
+| Scheduler tests | `NOT_VERIFIED` | The placeholder file is not declared by `lib.rs`; no scheduler test function is present. |
+| Build and lint | `NOT_VERIFIED` | No successful build, test, format, or Clippy result is recorded for the accepted baseline. |
+| Wasm artifact | `UNVERIFIED` | Root `notes.wasm` exposes a Notes interface, not the current scheduler interface. |
+| Testnet deployment | `NOT_VERIFIED` | No valid Contract ID, transaction hash, ledger reference, or on-chain Wasm hash is established. |
+| Submission compliance | `OPEN` | The official bootcamp rubric has not been supplied. |
 
-| Area | Current status |
+These labels describe available repository evidence. They are not a product, release, security, or submission approval.
+
+## Problem and Objective
+
+The project explores how a Soroban contract can record tasks with deadlines and expose task status through contract calls. The approved product direction associates each task with its creator/owner, represented by a Soroban `Address`.
+
+The objective of the current workstream is to establish an auditable requirements and documentation baseline before any smart-contract implementation changes are considered.
+
+## Scope and Non-Goals
+
+**Present in the audited repository:** Rust workspace, a scheduler crate under `contracts/notes`, and a separate `hello-world` starter crate.
+
+**Not present in the audited repository snapshot:** frontend, wallet application, off-chain reminder service, deployment configuration, dedicated integration-test directory, and GitHub Actions workflow directory.
+
+A Soroban `Address` can represent a Stellar account or a contract account. The approved owner-based model does not by itself select an authorization matrix, public/private read policy, task-ID namespace, transfer feature, or listing mechanism.
+
+Owner authorization does not make ledger data confidential. On-chain state must be treated as publicly observable.
+
+## Current Contract Functions
+
+The current implementation exposes:
+
+- `add_schedule(env, id, description, deadline)`: rejects a deadline less than or equal to the current ledger timestamp, then stores a task with `PENDING`.
+- `complete_task(env, id)`: sets `EXPIRED` only when the current ledger timestamp is greater than the deadline; otherwise sets `DONE`.
+- `get_schedule(env, id)`: returns the stored task for an ID.
+
+The current implementation does not associate tasks with an owner, call `require_auth`, reject an existing task ID, or autonomously update expired status. See [the current behavior specification](docs/05-smart-contract-specification.md) and [business rules](docs/03-business-rules.md).
+
+## Technology Stack
+
+| Component | Repository evidence |
 | --- | --- |
-| Scheduler contract source | Present in `contracts/notes/src/lib.rs`. The source defines task creation, status updates, and task retrieval. |
-| Scheduler regression tests | Not implemented. The existing test placeholder is not declared as a module from `lib.rs`. |
-| Build and test execution | Not verified in the Phase 00 audit. The required Rust and Stellar toolchain was unavailable in that environment. |
-| Testnet deployment | Not independently verified. No valid contract ID or deployment evidence is established by the audited repository snapshot. |
-| Wasm artifact | The tracked root-level `notes.wasm` exposes a Notes interface and does not match the current scheduler source interface. Its provenance is unknown. |
-| Submission compliance | Not assessed. The official bootcamp rubric was not available for review. |
-
-This status describes the audited repository snapshot. It is not a release or submission approval.
+| Language | Rust, edition 2021 in the contract crate manifest |
+| Smart-contract framework | Stellar Soroban SDK |
+| SDK requirement | Root manifest declares `soroban-sdk = "25"` |
+| Locked SDK | `Cargo.lock` resolves `soroban-sdk` to `25.3.0` |
+| Workspace | Cargo resolver 2; members match `contracts/*` |
+| Build CLI | The crate Makefile invokes `stellar contract build`; no CLI version pin is present |
 
 ## Repository Structure
 
@@ -27,146 +63,64 @@ This status describes the audited repository snapshot. It is not a release or su
 ├── Cargo.lock
 ├── README.md
 ├── contracts/
-│   ├── hello-world/
-│   │   ├── Cargo.toml
-│   │   ├── Makefile
-│   │   └── src/
-│   │       ├── lib.rs
-│   │       └── test.rs
-│   └── notes/
+│   ├── hello-world/              # Starter/example crate
+│   └── notes/                    # Current scheduler package
 │       ├── Cargo.toml
 │       ├── Makefile
 │       └── src/
-│           ├── lib.rs
-│           └── test.rs
-└── notes.wasm
+│           ├── lib.rs            # SchedulerContract source
+│           └── test.rs           # Unwired test placeholder
+└── notes.wasm                   # Legacy Notes interface; provenance unknown
 ```
 
-The root Cargo workspace includes all directories matching `contracts/*`. The scheduler source is in the `notes` package; the package and directory have not been renamed. The `hello-world` crate is a starter example and is not the scheduler contract.
+## Prerequisites and Local Commands
 
-The audited tree does not contain a frontend directory, a `docs` directory, scripts, a deployment-configuration directory, a dedicated integration-test directory, or a `.github/workflows` directory.
+Install a Rust toolchain compatible with the locked dependency set and a compatible Stellar CLI. The repository does not pin exact Rust or Stellar CLI versions.
 
-## Smart Contract Architecture
-
-The scheduler contract is defined as `SchedulerContract` in `contracts/notes/src/lib.rs`.
-
-Its `Task` data type contains:
-
-| Field | Rust type | Meaning |
-| --- | --- | --- |
-| `id` | `u64` | Task identifier |
-| `description` | `String` | Task description |
-| `deadline` | `u64` | Deadline represented as a Unix timestamp |
-| `status` | `Symbol` | Current status symbol, such as `PENDING`, `DONE`, or `EXPIRED` |
-
-Tasks are stored in Soroban persistent storage under a key composed of the `TASK` symbol and the task ID.
-
-The root workspace uses Cargo resolver version 2 and includes `contracts/*`. The workspace manifest specifies `soroban-sdk = "25"`; the lockfile resolves `soroban-sdk` to version `25.3.0`.
-
-## Public Contract Functions
-
-### `add_schedule(env, id, description, deadline)`
-
-Creates a task and stores it with status `PENDING`.
-
-The function rejects a deadline that is less than or equal to the current ledger timestamp. The inspected implementation does not check whether the task ID is already in use. Reusing an ID therefore overwrites the task stored under that key. This is observed source behavior, not an approved duplicate-ID policy.
-
-### `complete_task(env, id)`
-
-Loads the task and updates its status using the current ledger timestamp:
-
-- If the current ledger timestamp is greater than the deadline, the status becomes `EXPIRED`.
-- If the timestamp is equal to or less than the deadline, the status becomes `DONE`.
-
-The function recalculates the status on every invocation. A task previously marked `DONE` can therefore become `EXPIRED` if the function is called again after its deadline.
-
-Expiration is not updated autonomously by the inspected contract. A status change occurs when `complete_task` is invoked.
-
-### `get_schedule(env, id)`
-
-Returns the stored `Task` for the specified ID. The current implementation uses `expect` when reading storage, so a missing task causes a contract error rather than returning an optional value.
-
-## Observed Current Behavior and Known Limitations
-
-The following points describe the inspected source. They are not product decisions or assurances that the behavior is acceptable:
-
-- **Duplicate IDs:** An existing task ID is not rejected; writing another task with that ID replaces the stored value.
-- **Deadline boundary:** A deadline must be strictly later than the current ledger timestamp when a task is created. Completion at exactly the deadline is classified as `DONE`.
-- **Repeated completion:** Each call recalculates the status. `DONE` is not enforced as a terminal state by the current implementation.
-- **Authorization:** The inspected scheduler source contains no task-owner field, owner argument, or `require_auth` call. An owner-scoped access model is not implemented in this source.
-- **Expiration trigger:** The contract does not update expired status in the background. The status is evaluated when `complete_task` is called.
-- **Missing tasks:** `complete_task` and `get_schedule` use `expect` when the requested storage entry is absent.
-- **Description validation:** No explicit empty-description or maximum-length validation is present in the inspected source.
-- **Storage retention:** Tasks use persistent storage. The source does not call `persistent().extend_ttl`, and the repository does not document a retention or restoration procedure. Indefinite availability is not established.
-
-The intended policies for duplicate IDs, authorization, deadline equality, repeated completion, expiration, description limits, and retention remain subject to Project Owner decisions.
-
-## Prerequisites and Build Commands
-
-The repository uses Rust and Cargo with the Soroban SDK. The contract Makefiles also invoke the Stellar CLI through `stellar contract build`.
-
-The repository does not pin a Rust toolchain or a Stellar CLI version. Use compatible versions for the SDK and Soroban environment when performing local verification.
-
-From the scheduler crate directory (`contracts/notes`), the Makefile defines these targets:
-
-| Command | Defined behavior |
-| --- | --- |
-| `make build` | Runs `stellar contract build` and lists matching Wasm files under the target directory. |
-| `make test` | Runs the build target first, then `cargo test`. |
-| `make fmt` | Runs `cargo fmt --all` and may modify Rust source formatting. |
-| `make clean` | Runs `cargo clean`. |
-
-Example local verification commands from the repository root:
+From the repository root, the following are suggested local verification commands:
 
 ```sh
+cargo check --workspace --locked
 cargo test --workspace --locked
 cargo fmt --all -- --check
-cargo check --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-These are commands to run in a compatible local environment, not recorded successful results. The Phase 00 audit did not execute them because the required toolchain was unavailable.
+The scheduler Makefile defines these crate-local targets:
 
-## Testing Status
+```sh
+make -C contracts/notes build
+make -C contracts/notes test
+```
 
-The file `contracts/notes/src/test.rs` contains no scheduler test functions. The scheduler source file `contracts/notes/src/lib.rs` does not declare `mod test`, so the placeholder test file is not wired into the crate's test module.
+These commands are instructions, not successful execution evidence. See [Build and Verification](docs/08-build-and-verification.md) for the command inventory and verification status.
 
-No scheduler test coverage or passing scheduler test result is established by the audited snapshot. The `hello-world` starter crate has a separate example test; that test does not verify scheduler behavior.
+## Documentation
 
-A future regression suite should be planned after the Project Owner confirms the scheduler's product rules. Candidate cases include task creation, invalid deadlines, duplicate IDs, retrieval of known and unknown IDs, completion before/at/after the deadline, repeated completion, authorization expectations, and storage lifecycle behavior. No such tests are added or claimed here.
+The [documentation index](docs/README.md) is the navigation entry point.
 
-## Wasm Artifact Status
+| Document | Purpose |
+| --- | --- |
+| [Project Overview](docs/01-project-overview.md) | Purpose, scope, actors, and constraints |
+| [Requirements](docs/02-requirements.md) | Functional and non-functional requirements |
+| [Business Rules](docs/03-business-rules.md) | Product behavior and unresolved policies |
+| [System Architecture](docs/04-system-architecture.md) | Current and proposed architecture |
+| [Smart Contract Specification](docs/05-smart-contract-specification.md) | Current interface, data model, keys, and authorization |
+| [Task Lifecycle](docs/06-task-lifecycle.md) | Current transitions and proposed state machine |
+| [Testing Strategy](docs/07-testing-strategy.md) | Test inventory and proposed test matrix |
+| [Build and Verification](docs/08-build-and-verification.md) | Build commands and evidence status |
+| [Deployment and Testnet Evidence](docs/09-deployment-and-testnet-evidence.md) | Deployment evidence register |
+| [Roadmap and Scope](docs/10-roadmap-and-scope.md) | Phase gates and future scope |
+| [Traceability Matrix](docs/11-traceability-matrix.md) | Requirements-to-rules-to-tests mapping |
+| [Glossary](docs/12-glossary.md) | Project and Stellar terminology |
+| [Decision Log](docs/decisions/decision-log.md) | Owner decisions and unresolved choices |
 
-The root-level `notes.wasm` file is 2,546 bytes in the audited repository snapshot. Its embedded interface identifies the older Notes contract functions `create_note`, `delete_note`, and `get_notes`, and the `Note` type.
+## Verification and Deployment Status
 
-That interface does not match the current Rust scheduler source, which defines `SchedulerContract`, `Task`, `add_schedule`, `complete_task`, and `get_schedule`. The artifact's source provenance and reproducible build relationship are not established. It is therefore not identified here as a current scheduler release artifact.
+Program checks were not run as part of this documentation work. The Phase 00 audit recorded Rust/Cargo/Stellar CLI checks as environment-blocked. No result is upgraded to `PASS` by documentation review.
 
-The binary is retained unchanged in the repository. No Wasm rebuild or replacement was performed as part of this documentation update.
+No verified deployment evidence is available in the accepted repository snapshot. No Contract ID is published here. No deployment, signing, or state-changing Testnet/Mainnet operation was performed.
 
-## Testnet and Deployment Evidence
+## Contribution and Change Status
 
-The audited repository snapshot does not establish a valid deployed scheduler Contract ID, deployment transaction, ledger reference, on-chain Wasm hash, or independently verified Testnet interaction.
-
-The previously listed Contract ID and placeholder have been removed because the address string did not satisfy the expected StrKey length format and no verified replacement was available. No replacement address is inferred or supplied.
-
-The following are external GitHub user-attachment references that appeared in the previous README. Their contents and their relationship to the current `SchedulerContract` have not been independently verified. They must not be treated as proof of deployment or successful interaction:
-
-- [External screenshot reference 1](https://github.com/user-attachments/assets/9cd753b0-889a-4dcc-8e55-f4cc52a47486)
-- [External screenshot reference 2](https://github.com/user-attachments/assets/93ac59fe-5dd0-4f22-83f4-2d0ffb3d179f)
-
-Deployment status remains unverified. No deployment, transaction signing, or Testnet/Mainnet state change was performed.
-
-## Roadmap
-
-The following work is not implemented by this documentation change. It requires further evidence, product decisions, and separate authorization:
-
-1. Confirm the product model: global permissionless tasks or wallet/owner-scoped tasks.
-2. Decide duplicate-ID handling, deadline-equality semantics, repeated-completion policy, and whether expiration requires an external automation mechanism.
-3. Define description validation and storage-retention expectations.
-4. Establish reproducible Rust/Soroban build and scheduler regression-test procedures.
-5. Reconcile the tracked `notes.wasm` artifact with the scheduler source through a separately approved provenance and build task.
-6. Verify any intended Testnet deployment using a canonical Contract ID and public deployment evidence.
-7. Confirm the official bootcamp rubric before making any submission-compliance statement.
-8. Consider frontend, wallet, and off-chain components only if the Project Owner confirms that they are within product scope.
-
-This README documents the inspected repository state. It does not imply that the project is deployed, production-ready, or ready for submission.
+This repository is a prototype with a requirements/documentation draft under independent review. Smart-contract development must wait until GPT Manager has reviewed the complete specification and the Project Owner has explicitly approved it. See [Roadmap and Scope](docs/10-roadmap-and-scope.md).
